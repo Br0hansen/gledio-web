@@ -1,0 +1,12 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["FK368TR8QL.no.gledio.app"],
+        "components": [
+          { "/": "/", "?": { "list": "*" }, "comment": "Delt ønskeliste" }
+        ]
+      }
+    ]
+  }
+}

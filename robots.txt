@@ -1,0 +1,5 @@
+# /app/ er ikke sperret her: den har noindex, og det må søkemotorene få lese.
+User-agent: *
+Allow: /
+
+Sitemap: https://www.gledio.app/sitemap.xml
