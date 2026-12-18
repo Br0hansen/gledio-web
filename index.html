@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gledio – et nytt spill hver måned</title>
+<meta name="description" content="Små spill du spiller i nettleseren. Et nytt spill hver måned. Månedens spill er Måkemat.">
+<link rel="canonical" href="https://www.gledio.app/">
+<meta name="theme-color" content="#4dcafa">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: #4dcafa;
+    color: #162344;
+    font-family: "Avenir Next", Nunito, "Trebuchet MS", system-ui, sans-serif;
+    text-align: center;
+  }
+  main { width: min(100%, 420px); }
+  h1 { margin: 0; font-size: clamp(2.6rem, 12vw, 3.6rem); font-weight: 900; letter-spacing: -0.03em; }
+  .tagline { margin: 0.2em 0 2rem; font-size: 1.15rem; font-weight: 700; }
+  .game {
+    display: block;
+    background: #f8feff;
+    border: 4px solid #162344;
+    border-radius: 24px;
+    box-shadow: 0 6px #5088b4, 0 10px #162344;
+    padding: 24px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .label { margin: 0; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #385987; }
+  h2 { margin: 0.2em 0 0.3em; font-size: 2rem; font-weight: 900; }
+  .game p { margin: 0 0 1.2em; font-weight: 600; line-height: 1.4; }
+  .play {
+    display: inline-block;
+    background: #ffd441;
+    border: 4px solid #162344;
+    border-radius: 16px;
+    box-shadow: inset 0 5px #fff18a, inset 0 -6px #ffab22, 0 6px #162344;
+    padding: 12px 32px 14px;
+    font-size: 1.4rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .game:hover .play { filter: brightness(1.08); }
+  .game:focus-visible { outline: 4px solid white; outline-offset: 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gledio</h1>
+  <p class="tagline">Et nytt spill hver måned.</p>
+  <a class="game" href="/spill/maakemat/">
+    <p class="label">Månedens spill</p>
+    <h2>Måkemat</h2>
+    <p>Stjel pommes frites på 30 sekunder. Ny løype hver dag, og du kan utfordre venner.</p>
+    <span class="play">Spill</span>
+  </a>
+</main>
+</body>
+</html>
