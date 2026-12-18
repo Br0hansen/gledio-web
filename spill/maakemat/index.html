@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101439">
 <title>Måkemat – Juleligaen</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IHbDj6K5JkoSt8IU+I1DdgqPobQAjW3SinKOB5lKpik='; connect-src https://tgqcyfviukurtovtxphy.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OSwQIqRZl8lWYA1gQuUdREp4L3DHbd2u5BBRQez64j8='; connect-src https://tgqcyfviukurtovtxphy.supabase.co; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--ink:#162344;--ice:#effeff;--shadow:#0b1638;--gold:#ffd649}
 body{margin:0;background:#4dcafa;color:var(--ink);font-family:'Avenir Next',Nunito,'Trebuchet MS',system-ui,sans-serif;font-weight:800;overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:none}
 main{height:100dvh;position:relative;overflow:hidden;isolation:isolate}
@@ -135,7 +135,7 @@ button:disabled{opacity:.65;cursor:wait}
 <div class="start">
 <div id="objective">30 sekunder · Stjel maten fra folk!</div>
 <button class="big" id="start"><svg viewBox="0 0 20 20"><use href="#play"/></svg>Spill</button>
-<div class="hint">Hold for å stupe. Slipp for å fly opp.</div>
+<div class="hint">Trykk én gang når ringen er grønn.</div>
 <div class="clubrow">
 <button class="chip" id="board"><svg viewBox="0 0 20 20"><use href="#cup"/></svg>Juleligaen</button>
 <button class="chip" id="races">Dueller</button></div>
@@ -147,8 +147,8 @@ button:disabled{opacity:.65;cursor:wait}
 <h2 id="heading"></h2>
 <div id="rules" hidden>
 <p><canvas id="food" width="32" height="32"></canvas><span>Stup mot begeret i hånda på folk. Du har 30 sekunder. Gullbegre med stjerne gir tre poeng.</span></p>
-<p><canvas id="enemy" width="32" height="32"></canvas><span>Fly over lyktene! En kollisjon eller en bom bryter rekken. Etter 4 på rad dobles poengene, etter 8 tredobles de.</span></p>
-<p>Hold på skjermen eller bruk mellomrom for å stupe. Slipp for å fly opp.</p>
+<p><canvas id="enemy" width="32" height="32"></canvas><span>Unngå å stupe mot lyktene. En kollisjon eller en bom bryter rekken. Etter 4 på rad dobles poengene, etter 8 tredobles de.</span></p>
+<p>Trykk én gang på skjermen eller på mellomrom når den grønne ringen vises. Måka flyr opp igjen av seg selv.</p>
 <small>Samme løype for alle i dag. Ny løype ved midnatt i Norge.</small>
 </div>
 <div id="result" hidden>
@@ -571,7 +571,7 @@ const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Oslo',year:'nume
 function read(key){try{return localStorage.getItem('makemat.'+key)}catch{return null}}
 function save(key,val){try{localStorage.setItem('makemat.'+key,val)}catch{}}
 let mode='home',best=Number(read('best'))||0,sound=read('sound')!=='0',ctx;
-let courseDay=day(),items=[],step=0,run,opponent=null,ghost,trace,hold=false,key=false,particles=[],airStart,airRange,bx,size,speed;
+let courseDay=day(),items=[],step=0,run,opponent=null,ghost,trace,dive,particles=[],airStart,airRange,bx,size,speed;
 let then=performance.now(),acc=0,startAt=0,activePointer=null,lastCount;
 const show=(id,on)=>$(id).hidden=!on,txt=(id,t)=>$(id).textContent=t;
 
@@ -611,9 +611,44 @@ function ready(){
 }
 function begin(date){
  document.activeElement?.blur();audioOn();courseDay=date||opponent?.date||day();items=generate(courseDay);step=0;particles=[];trace=new Uint8Array(225);
- run=player();ghost=opponent?player():null;txt('points','0');txt('clock','30 s');$('clock').style.color='';ready()
+ dive={start:-1,end:-1,lockedUntil:-1,clear:-1};run=player();ghost=opponent?player():null;txt('points','0');txt('clock','30 s');$('clock').style.color='';ready()
 }
-function resetInput(){hold=false;key=false;activePointer=null}
+function resetInput(){activePointer=null}
+// Each tap commands one short dive. The trace stores the resulting flight
+// controls, so an existing client or the scoring RPC can still replay it.
+const cueOpen=36,cueClose=15
+function inWindow(item){
+ const lead=item.at-step
+ return !item.bad&&!run.done.has(item)&&lead<=cueOpen&&lead>=cueClose
+}
+function tapDive(){
+ if(mode!=='play'||run.stun||step<dive.lockedUntil)return
+ const target=items.find(inWindow)
+ // Early taps in the ring are queued until the last post clears the beak.
+ // An unmarked tap still dives, so timing a dive badly can cost a streak.
+ const start=target?Math.max(step,target.at-26,dive.clear):step
+ if(!target&&step<dive.clear)return
+ dive.start=start
+ dive.end=start+22
+ dive.lockedUntil=start+30
+}
+function flightControl(){
+ const diving=step>=dive.start&&step<dive.end
+ // Brake before the bottom of a dive, and level off just above the lights.
+ // This limits overshoot while keeping the server's acceleration model.
+ return diving?run.height+run.velocity*2<805:run.height+run.velocity*3<365
+}
+function pullUp(caught){
+ dive.end=-1
+ if(caught){
+  const post=items.find(it=>it.bad&&it.at>step)
+  dive.clear=post?post.at+1:step
+  dive.lockedUntil=Math.min(dive.lockedUntil,step+6)
+ }else{
+  dive.clear=step+14
+  dive.lockedUntil=dive.clear
+ }
+}
 function pause(){
  if(!['play','ready'].includes(mode))return;
  resetInput();modal('paused','Pause','Fortsett')
@@ -641,13 +676,14 @@ function burst(y,label,bad){
 // A fixed 60 Hz simulation keeps input recordings independent of the display's refresh rate.
 function move(p,down,live){
  advance(p,down,items,step,live?(bonus,gold)=>{
+  pullUp(!!bonus)
   if(!bonus){burst(airStart+p.y*airRange,'Au!',true);beep(212,.27,'sawtooth',0,48);return}
   let freq=[440,494,554,660,740,880,988,1109][(p.streak-1)%8]
   burst(airStart+p.y*airRange,(gold?'★ +':'+')+bonus,false);beep(freq);beep(freq*1.5,.12,'sine',.06);txt('points',p.score)
  }:null)
 }
 function tick(){
- let down=hold||key;if(down)trace[step>>3]|=1<<(step%8);
+ const down=flightControl();if(down)trace[step>>3]|=1<<(step%8);
  move(run,down,true);if(ghost)move(ghost,!!(opponent.trace[step>>3]&(1<<(step%8))),false)
  for(let p of particles){p.x+=p.dx*size;p.y+=p.dy*size;if(!p.label)p.dy+=.1;p.life--}
  particles=particles.filter(p=>p.life>0);step++;
@@ -668,6 +704,16 @@ function finish(){
 function label(text,x,y,fs,color=white){
  g.font='900 '+fs+'px system-ui';g.textAlign='center';g.lineWidth=3;g.lineJoin='round';g.strokeStyle=ink;g.strokeText(text,x,y);g.fillStyle=color;g.fillText(text,x,y)
 }
+function drawCue(x,y,item){
+ const f=(item.at-step-cueClose)/(cueOpen-cueClose)
+ const radius=size*(reduce?17:14+7*f)
+ g.save()
+ g.beginPath();g.arc(x,y,radius,0,Math.PI*2)
+ g.lineWidth=Math.max(3,5*size);g.strokeStyle=ink;g.stroke()
+ g.lineWidth=Math.max(1.8,2.8*size);g.strokeStyle='#77ffbd';g.stroke()
+ g.restore()
+ if(step<290||!run.meals)label('Trykk!',x,y-(item.bonus?31:26)*size,Math.round(14*size),'#9dffd6')
+}
 function render(now){
  let t=reduce?0:now/1000;background(t)
  if(mode==='home'||mode==='help'){mascot(t);return}
@@ -677,15 +723,18 @@ function render(now){
   let x=bx+14*size+(item.at-step)*speed/60;if(x>W+40)break;if(x< -64)continue
   let y=airStart+item.y*airRange
   if(item.bad)post(x,y,size)
-  else visitor(x,y,size,item,run.done.has(item),step-item.at)
+  else{
+   visitor(x,y,size,item,run.done.has(item),step-item.at)
+   if(mode==='play'&&!run.stun&&step>=dive.lockedUntil&&inWindow(item))drawCue(x,y,item)
+  }
  }
  if(ghost){
-  g.globalAlpha=.36;bird(bx,airStart+ghost.y*airRange,size*44,clock*3,ghost.v*.32);g.globalAlpha=1
+  g.globalAlpha=.36;bird(bx,airStart+ghost.y*airRange,size*44,clock*3,Math.abs(ghost.velocity)<6?0:ghost.v*.32);g.globalAlpha=1
   label((opponent.name||'Rival')+' '+ghost.score,W/2,H*.9,Math.round(14*size))
  }
  let y=airStart+run.y*airRange;
  if(run.stun&&step%6<3)g.globalAlpha=.5
- bird(bx,y,size*44,clock*2.6,run.stun&&!reduce?run.stun*Math.PI/14:run.v*.36);g.globalAlpha=1;
+ bird(bx,y,size*44,clock*2.6,run.stun&&!reduce?run.stun*Math.PI/14:Math.abs(run.velocity)<6?0:run.v*.36);g.globalAlpha=1;
  if(run.streak>=4)label('×'+mult(run.streak),bx-12*size,y-16*size,Math.round(13*size),'#ffdf3b')
  for(let p of particles){
   g.globalAlpha=Math.min(p.life/10,1);
@@ -709,20 +758,20 @@ function frame(now){
  render(now);requestAnimationFrame(frame)
 }
 sea.onpointerdown=e=>{
- if(!['ready','play'].includes(mode)||e.button!==0||activePointer!==null)return;
- e.preventDefault();activePointer=e.pointerId;hold=true;sea.setPointerCapture(e.pointerId)
+ if(mode!=='play'||e.button!==0||activePointer!==null)return;
+ e.preventDefault();activePointer=e.pointerId;tapDive();sea.setPointerCapture(e.pointerId)
 }
 sea.oncontextmenu=e=>e.preventDefault()
-window.onpointerup=window.onpointercancel=e=>{if(e.pointerId===activePointer){hold=false;activePointer=null}}
+window.onpointerup=window.onpointercancel=e=>{if(e.pointerId===activePointer){activePointer=null}}
 window.onkeydown=e=>{
  if($('club').open||pendingStart)return;
  if(e.code==='Escape'){if(mode==='help')$('again').click();else if(mode==='paused')ready();else pause();return}
  if(e.code!=='Space'||e.altKey||e.metaKey||e.ctrlKey)return;
  if(e.target.tagName==='BUTTON'&&mode!=='play'&&mode!=='ready')return;
  e.preventDefault();if(e.repeat)return;
- if(mode==='home')launch();else if(mode==='play'||mode==='ready')key=true;else $('again').click()
+ if(mode==='home')launch();else if(mode==='play'||mode==='ready')tapDive();else $('again').click()
 }
-window.onkeyup=e=>{if(e.code==='Space')key=false}
+sea.onlostpointercapture=window.onpointercancel
 window.onblur=pause;document.onvisibilitychange=()=>{if(document.hidden)pause()}
 function shareCode(){
  return courseDay+'.'+run.score+'.'+btoa(String.fromCharCode(...trace)).replaceAll('+','-').replaceAll('/','_')
